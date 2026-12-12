@@ -19,10 +19,9 @@ from telethon.sessions import StringSession
 
 # ---------------------------------------------------------------------------
 # Configuration
-# Get API_ID & API_HASH from https://my.telegram.org
 # ---------------------------------------------------------------------------
-API_ID = int(os.environ.get("TG_API_ID", "31540199"))  # <-- Apna API_ID yahan daalein
-API_HASH = os.environ.get("TG_API_HASH", "7f2c668772b9860370cec8a316ddf15e")  # <-- Apna API_HASH yahan daalein
+API_ID = int(os.environ.get("TG_API_ID", "31540199"))
+API_HASH = os.environ.get("TG_API_HASH", "7f2c668772b9860370cec8a316ddf15e")
 BOT_TOKEN = os.environ.get(
     "TG_BOT_TOKEN", "9192153598:AAFpGc1GVDffKPHT8YhjoCEjCVK9OQj0rUU"
 )
@@ -34,6 +33,35 @@ logging.basicConfig(
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
 )
 logger = logging.getLogger("AutoDeleteBot")
+
+
+# ---------------------------------------------------------------------------
+# Render Health-Check HTTP Server (keeps Free Web Service port open)
+# ---------------------------------------------------------------------------
+async def start_health_server() -> asyncio.AbstractServer:
+    port = int(os.environ.get("PORT", "10000"))
+
+    async def handle_http(
+        reader: asyncio.StreamReader, writer: asyncio.StreamWriter
+    ) -> None:
+        try:
+            await reader.read(1024)
+            response = (
+                "HTTP/1.1 200 OK\r\n"
+                "Content-Type: text/plain\r\n"
+                "Content-Length: 2\r\n"
+                "Connection: close\r\n\r\nOK"
+            )
+            writer.write(response.encode())
+            await writer.drain()
+        except Exception:
+            pass
+        finally:
+            writer.close()
+
+    server = await asyncio.start_server(handle_http, "0.0.0.0", port)
+    logger.info("Health check server listening on port %s", port)
+    return server
 
 
 # ---------------------------------------------------------------------------
@@ -150,7 +178,6 @@ def format_duration(seconds: int) -> str:
 # ---------------------------------------------------------------------------
 bot = TelegramClient("bot_session", API_ID, API_HASH)
 active_user_clients: Dict[int, TelegramClient] = {}
-# login_states[user_id] = {"step": ..., "client": ..., "phone": ..., "phone_code_hash": ...}
 login_states: Dict[int, dict] = {}
 
 
@@ -543,13 +570,18 @@ async def finalize_login(
 # ---------------------------------------------------------------------------
 async def main() -> None:
     init_db()
+    health_server = await start_health_server()
     await bot.start(bot_token=BOT_TOKEN)
     logger.info("Control bot started.")
 
     for user in get_all_users():
         await start_user_client(user["user_id"], user["session_string"])
 
-    await bot.run_until_disconnected()
+    try:
+        await bot.run_until_disconnected()
+    finally:
+        health_server.close()
+        await health_server.wait_closed()
 
 
 if __name__ == "__main__":
