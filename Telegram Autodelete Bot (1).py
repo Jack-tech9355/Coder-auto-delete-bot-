@@ -21,8 +21,8 @@ from telethon.sessions import StringSession
 # Configuration
 # Get API_ID & API_HASH from https://my.telegram.org
 # ---------------------------------------------------------------------------
-API_ID = int(os.environ.get("TG_API_ID", "123456"))  # <-- Apna API_ID yahan daalein
-API_HASH = os.environ.get("TG_API_HASH", "your_api_hash_here")  # <-- Apna API_HASH yahan daalein
+API_ID = int(os.environ.get("TG_API_ID", "31540199"))  # <-- Apna API_ID yahan daalein
+API_HASH = os.environ.get("TG_API_HASH", "7f2c668772b9860370cec8a316ddf15e")  # <-- Apna API_HASH yahan daalein
 BOT_TOKEN = os.environ.get(
     "TG_BOT_TOKEN", "9192153598:AAFpGc1GVDffKPHT8YhjoCEjCVK9OQj0rUU"
 )
